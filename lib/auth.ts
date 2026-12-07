@@ -151,7 +151,8 @@ export async function attemptLogin(db: Db, password: string, code: string, now =
  * so other websites can't use it.
  */
 export function payLinkValid(authorization: string | null): boolean {
-  const want = process.env.PAY_SYNC_TOKEN;
+  // Forgive a pasted value with spaces or quotes around it (a common Railway paste slip).
+  const want = process.env.PAY_SYNC_TOKEN?.trim().replace(/^["']|["']$/g, "").trim();
   if (!want || want.length < 32 || !authorization?.startsWith("Bearer ")) return false;
   const got = createHash("sha256").update(authorization.slice(7).trim()).digest();
   return timingSafeEqual(got, createHash("sha256").update(want).digest());
