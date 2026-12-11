@@ -314,7 +314,7 @@ The bank subtotal adds up the main numbers, so it always matches the rows.
 | Note | One short line (see below) |
 | Average | "6-mo avg $X" with a bar: fill = this month, dark tick = average |
 | Delta | "↑ 12% vs avg" in green or orange. Finished months only (a month in progress isn't comparable). |
-| Switch | "Avg of the [6 mo · 12 mo] before" for all four tiles |
+| Switch | "Avg of the [6 mo · 12 mo · 24 mo] before" for all four tiles |
 
 **Calculations** (for month M)
 
@@ -325,7 +325,7 @@ The bank subtotal adds up the main numbers, so it always matches the rows.
 | **Interest** | The part of Income whose merchant or description contains "interest". Same account rules. Shown inside Income, not added again. | |
 | **Saved** | Income − Spending | "N% of income" = Saved ÷ Income |
 | **Invested** | Σ money out from bank (depository) accounts with category Investments in M. Contributions only; selling investments isn't savings. | "$X kept in cash" = Saved − Invested, or "$X drawn from cash" when negative |
-| **Average** | Mean of the same number over the N full months **before** M (N = 6 or 12). So picking an older month moves the average with it. | Average saved rate = Σ saved ÷ Σ income over those months |
+| **Average** | Mean of the same number over the N full months **before** M (N = 6, 12 or 24). So picking an older month moves the average with it. Months before your first bank data are skipped, and the label shows how many months were used (e.g. "18-mo avg"). | Average saved rate = Σ saved ÷ Σ income over those months |
 | **Delta** | (this month − average) ÷ │average│ | Green when better: higher income and saved, lower spending |
 
 **Worked example** (made up), 6-month average for March:
@@ -492,7 +492,7 @@ gain %          = unrealized gain ÷ Σ cost basis (of those same holdings)
 | CP-4 | **Year switch** | Years with statements or a W-2. Past years without statements show W-2 figures instead. |
 | CP-5 | **Summary** | "Cash pay + RSU (stock) = Total pay", then Take-home. Year to date. |
 | CP-6 | **Rate card** (right, colored) | Base salary in effect at year end (today for this year), per paycheck, and the last raise (% and date). A rate, not year to date. |
-| CP-7 | **Your rates** | 401(k) · HSA · Tax rate · Monthly take-home (8.3), plus "changes this year". |
+| CP-7 | **Your rates** | 401(k) · HSA (· FSA) · Taxes · Monthly take-home (8.3), plus "changes this year". Each tile: $ a month and % both big, side by side; per paycheck and this year small. |
 | CP-8 | **Where my paycheck goes** | One bar from gross cash pay to taxes, pre-tax, post-tax and take-home, $ and %. Hover a segment for its value; click to list its lines. RSU income is a separate, hatched, non-cash bar: "Taxes, paid with shares" and "Kept as shares". Views: year to date (bars on the same scale) · latest paycheck. |
 | CP-9 | **Monthly table** | Months as columns, then Monthly avg (completed months only) and YTD. Collapsible groups; non-cash rows striped. Current month greyed and marked "so far". Last row "= Take-home". |
 | CP-10 | **RSU vests** | One row per vest date with its grants inside, any sale payout, and yearly totals. |
@@ -510,6 +510,16 @@ gain %          = unrealized gain ÷ Σ cost basis (of those same holdings)
 | Total pay | Cash pay + RSU |
 | Take-home | Σ net pay of every statement (all deposits, stock sale payouts included) |
 
+**Tile layout (all rate tiles, same order)**
+
+| Part | Size | Content |
+|---|---|---|
+| Monthly amount | Big | "$X a month" |
+| Percent | Big, beside the monthly amount | "N% of salary" (401(k), HSA, FSA) · "N% overall" (Taxes) · "N% of total pay" (Monthly take-home) |
+| Details | Small | Per paycheck (where there is one), then "$Y this year" |
+
+- W-2-only years: monthly = year total ÷ 12; % is of total pay.
+
 **401(k) tile**
 
 ```
@@ -518,16 +528,20 @@ gain %          = unrealized gain ÷ Σ cost basis (of those same holdings)
 
 - Base pay per paycheck = the rate on the Regular earnings line.
 - It's a **percentage of salary**, so it grows with raises. A dollar change at the same % is reported as "after the raise (still 8%)".
-- Lines: "$X per paycheck" and "$Y this year · Roth $Z".
+- Big: 401(k) per month ≈ per paycheck × 26 ÷ 12, and the %.
+- Small: "$X per paycheck" and "$Y this year · Roth $Z".
 - The employer match is set by the employer's plan, not by this %. Plan caps can be reached before year end.
 
 **HSA tile**
 
 ```
 HSA per month ≈ HSA per paycheck × 26 ÷ 12
+HSA %         = HSA per paycheck ÷ base pay per paycheck
 ```
 
-**Tax rate tile.** Three rates, each on its own base, so they never contradict each other:
+- An FSA tile appears the same way when paychecks have an FSA line.
+
+**Taxes tile.** Big: taxes a month = Σ taxes in completed months ÷ number of completed months (same months as Monthly take-home), beside the overall %. Small: cash pay % · RSU %, and this year's total. Three rates, each on its own base, so they never contradict each other:
 
 | Rate | Formula |
 |---|---|
@@ -546,7 +560,8 @@ average          = Σ net pay in those months ÷ number of those months
 ```
 
 - **Without one-time bonus:** for each paycheck with a bonus line, its after-tax part is estimated as `bonus − taxes × (bonus ÷ gross)`, and that's removed before averaging. Payroll withholds bonuses at a flat rate, so this is an estimate.
-- Shows the month range ("Jan–Oct").
+- Percent beside it: take-home this year ÷ total pay (cash + RSU).
+- Small lines: "Average of completed months · Jan–Oct" and "$Y this year".
 - The table's "Monthly avg" uses the same completed-months rule, so the two match.
 
 **Base salary steps**

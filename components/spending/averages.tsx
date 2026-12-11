@@ -45,10 +45,11 @@ function Delta({ value, avg, compare }: { value: number; avg: number; compare: N
 /**
  * The chosen month in four self-contained tiles. Each tile shows its own average right underneath, so nothing has to be
  * looked up in another row. The average is always the N full months before the chosen month, so the month picker drives
- * everything; the 6 / 12 switch only picks N.
+ * everything; the 6 / 12 / 24 switch only picks N. If the
+ * bank data starts later than N months back, only the months with data count, and the label says how many.
  */
-export function Summary({ title, finished, stats, avgMonths, href }: {
-  title: string; finished: boolean; stats: Stat[]; avgMonths: number; href: (n: number) => string;
+export function Summary({ title, finished, stats, avgMonths, avgUsed = avgMonths, options = [6, 12], href }: {
+  title: string; finished: boolean; stats: Stat[]; avgMonths: number; avgUsed?: number; options?: number[]; href: (n: number) => string;
 }) {
   return (
     <section aria-label="Month summary" className="flex flex-col gap-3">
@@ -57,7 +58,7 @@ export function Summary({ title, finished, stats, avgMonths, href }: {
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>Avg of the</span>
           <div role="group" aria-label="Average over" className="flex overflow-hidden rounded-md border border-input font-semibold">
-            {[6, 12].map((n, i) => (
+            {options.map((n, i) => (
               <Link key={n} scroll={false} aria-pressed={avgMonths === n} href={href(n)}
                 className={cn(toggleCls(avgMonths === n, i === 0), "px-2.5 py-1")}>{n} mo</Link>
             ))}
@@ -74,7 +75,7 @@ export function Summary({ title, finished, stats, avgMonths, href }: {
             {s.note && <span className="text-xs text-muted-foreground">{s.note}</span>}
             <div className="mt-auto flex flex-col gap-1.5 border-t border-hairline pt-2.5">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="whitespace-nowrap text-xs text-muted-foreground">{avgMonths}-mo avg</span>
+                <span className="whitespace-nowrap text-xs text-muted-foreground">{avgUsed}-mo avg</span>
                 <span className="sensitive text-right text-[17px] font-semibold tabular-nums">{dollars(s.avg)}</span>
               </div>
               <Compare value={s.value} avg={s.avg} tone={s.tone} />

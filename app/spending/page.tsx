@@ -19,6 +19,7 @@ type SP = Promise<{ month?: string; avg?: string; range?: string }>;
 
 const RANGES = [6, 12, 24];
 const DEFAULT_RANGE = 6;
+const AVGS = [6, 12, 24];
 
 export default async function SpendingPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
@@ -42,7 +43,7 @@ export default async function SpendingPage({ searchParams }: { searchParams: SP 
   const selected = sp.month && /^\d{4}-\d{2}$/.test(sp.month) && sp.month <= thisMonth ? sp.month : thisMonth;
   const isCurrent = selected === thisMonth;
   const [y, m] = selected.split("-").map(Number);
-  const avgMonths = sp.avg === "12" ? 12 : 6;
+  const avgMonths = AVGS.includes(Number(sp.avg)) ? Number(sp.avg) : 6;
   const wantedRange = RANGES.includes(Number(sp.range)) ? Number(sp.range) : DEFAULT_RANGE;
 
   // SP-4 / SP-9: the chart shows `wantedRange` months, and widens if the chosen month is older than that.
@@ -55,11 +56,14 @@ export default async function SpendingPage({ searchParams }: { searchParams: SP 
 
   // Query string kept by every link and click on this page.
   const q = (o: { range?: number; avg?: number }) =>
-    `${(o.range ?? wantedRange) !== DEFAULT_RANGE ? `&range=${o.range ?? wantedRange}` : ""}${(o.avg ?? avgMonths) === 12 ? "&avg=12" : ""}`;
+    `${(o.range ?? wantedRange) !== DEFAULT_RANGE ? `&range=${o.range ?? wantedRange}` : ""}${(o.avg ?? avgMonths) !== 6 ? `&avg=${o.avg ?? avgMonths}` : ""}`;
   const pageQuery = q({});
 
   // The average is always the N full months before the chosen month, so it follows the month picker.
-  const trail = lastMonths(avgMonths, new Date(y, m - 2, 1)).map(point);
+  // Months before the first bank data are skipped, so a long average isn't dragged down by empty months.
+  const dataStart = [...spend.map((x) => x.month), ...income.map((x) => x.month)].sort()[0] ?? selected;
+  const wanted = lastMonths(avgMonths, new Date(y, m - 2, 1));
+  const trail = (wanted.filter((k) => k >= dataStart).length ? wanted.filter((k) => k >= dataStart) : wanted).map(point);
   const avg = Math.round(trail.reduce((s, x) => s + x.net, 0) / trail.length);
   // Saved = income − spending. Where it went = that split into money moved to investments (Robinhood, Treasury, …) and cash.
   const trailIncome = trail.reduce((s, x) => s + x.income, 0);
@@ -134,7 +138,7 @@ export default async function SpendingPage({ searchParams }: { searchParams: SP 
       </div>
 
       <Summary title={isCurrent ? "So far this month" : ""} finished={!isCurrent}
-        avgMonths={avgMonths} href={(n) => `/spending?month=${selected}${q({ avg: n })}`}
+        avgMonths={avgMonths} avgUsed={trail.length} options={AVGS} href={(n) => `/spending?month=${selected}${q({ avg: n })}`}
         stats={[
           { label: "Spending", value: cur.net, tone: "spend", avg, compare: "higher-is-bad",
             note: cur.returned ? `${dollars(cur.spent)} spent · ${dollars(cur.returned)} returned` : undefined },

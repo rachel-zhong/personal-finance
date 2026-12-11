@@ -132,6 +132,7 @@ export function keyRates(sts: CompStatement[]) {
       k401: sumLines(p.lines, (l) => l.category === "k401"),
       roth: sumLines(p.lines, (l) => l.category === "roth_k401" || l.category === "aftertax_k401"),
       hsa: sumLines(p.lines, (l) => l.category === "hsa"),
+      fsa: sumLines(p.lines, (l) => l.category === "fsa"),
     };
   });
 
@@ -150,13 +151,15 @@ export function keyRates(sts: CompStatement[]) {
   const gross = sts.reduce((t, s) => t + s.gross, 0);
   const taxBy = (c: string) => sumLines(all, (l) => l.group === "taxes" && l.category === c);
   return {
-    latest: latest && { ...latest, k401Pct: pct1(latest.k401, latest.salary), rothPct: pct1(latest.roth, latest.salary) },
+    latest: latest && { ...latest, k401Pct: pct1(latest.k401, latest.salary), rothPct: pct1(latest.roth, latest.salary),
+      hsaPct: pct1(latest.hsa, latest.salary), fsaPct: pct1(latest.fsa, latest.salary) },
     firstHsa: per.find((p) => p.hsa > 0)?.date ?? null,
     paychecksPerYear: 26,
     ytd: {
       k401: sumLines(all, (l) => l.category === "k401"),
       roth: sumLines(all, (l) => l.category === "roth_k401" || l.category === "aftertax_k401"),
       hsa: sumLines(all, (l) => l.category === "hsa"),
+      fsa: sumLines(all, (l) => l.category === "fsa"),
     },
     tax: {
       total: sumLines(all, (l) => l.group === "taxes"), gross,

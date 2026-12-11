@@ -153,12 +153,15 @@ export default async function CompensationPage({ searchParams }: { searchParams:
     const gross = (JSON.parse(w.summary) as { gross: number | null }).gross ?? w.box1;
     const taxes = w.box2 + w.box4 + w.box6;
     const pct = (c: number) => (gross ? (c / gross) * 100 : 0);
+    // Same layout as paystub years: a month big; % and the year total small.
     const tiles: RateTile[] = [
-      ...(b12.D || b12.AA ? [{ label: "401(k) contributions", big: dollars((b12.D ?? 0) + (b12.AA ?? 0)), unit: "total",
-        lines: [`Pre-tax ${dollars(b12.D ?? 0)}${b12.AA ? ` · Roth ${dollars(b12.AA)}` : ""}`] }] : []),
-      ...(b12.W ? [{ label: "HSA contributions", big: dollars(b12.W), lines: [`≈ ${dollars(Math.round(b12.W / 12))} a month`] }] : []),
-      { label: "Tax rate", big: `${pct(taxes).toFixed(1)}%`, unit: "of total pay",
-        lines: [`Federal ${pct(w.box2).toFixed(1)}% · Social Security ${pct(w.box4).toFixed(1)}% · Medicare ${pct(w.box6).toFixed(1)}%`] },
+      ...(b12.D || b12.AA ? [{ label: "401(k)", big: dollars(Math.round(((b12.D ?? 0) + (b12.AA ?? 0)) / 12)), unit: "a month",
+        pct: `${pct((b12.D ?? 0) + (b12.AA ?? 0)).toFixed(1)}%`, pctUnit: "of total pay",
+        lines: [`${dollars((b12.D ?? 0) + (b12.AA ?? 0))} this year${b12.AA ? ` · Roth ${dollars(b12.AA)}` : ""}`] }] : []),
+      ...(b12.W ? [{ label: "HSA", big: dollars(Math.round(b12.W / 12)), unit: "a month", pct: `${pct(b12.W).toFixed(1)}%`, pctUnit: "of total pay",
+        lines: [`${dollars(b12.W)} this year`] }] : []),
+      { label: "Taxes", big: dollars(Math.round(taxes / 12)), unit: "a month", pct: `${pct(taxes).toFixed(1)}%`, pctUnit: "overall",
+        lines: [`Federal ${pct(w.box2).toFixed(1)}% · Social Security ${pct(w.box4).toFixed(1)}% · Medicare ${pct(w.box6).toFixed(1)}%`, `${dollars(taxes)} this year`] },
     ];
     return (
       <>
@@ -198,18 +201,27 @@ export default async function CompensationPage({ searchParams }: { searchParams:
   const rsuT = totals(vestSts);
   const cashTaxPct = cashT.g("earnings") ? (cashT.g("taxes") / cashT.g("earnings")) * 100 : 0;
   const rsuTaxPct = rsuT.g("rsu_income") ? (rsuT.g("taxes") / rsuT.g("rsu_income")) * 100 : 0;
+  // Every tile reads the same way: a monthly dollar amount up top, then % · per paycheck, then this year.
+  const perMonth = (perPaycheck: number) => Math.round((perPaycheck * kr.paychecksPerYear) / 12);
+  const saving = (label: string, perPaycheck: number, pct: number | null | undefined, ytd: number, extra = ""): RateTile =>
+    ({ label, big: dollars(perMonth(perPaycheck)), unit: "a month", pct: pct != null ? `${pct}%` : undefined, pctUnit: "of salary",
+      lines: [`${money(perPaycheck)} per paycheck`, `${dollars(ytd)} this year${extra}`] });
+  // Taxes a month: same completed months as Monthly take-home, so the two tiles compare fairly.
+  const doneBefore = isCurrent ? thisMonth : `${Number(year) + 1}-01`;
+  const doneSts = sts.filter((s) => s.payDate.slice(0, 7) < doneBefore);
+  const doneMonths = new Set(doneSts.map((s) => s.payDate.slice(0, 7))).size;
+  const taxPerMonth = doneMonths ? Math.round(totals(doneSts).g("taxes") / doneMonths) : 0;
   const tiles: RateTile[] = [
-    ...(kr.latest ? [{ label: "401(k)", big: kr.latest.k401Pct != null ? `${kr.latest.k401Pct}%` : "—", unit: "of salary",
-      lines: [`${money(kr.latest.k401)} per paycheck`, `${dollars(kr.ytd.k401)} this year${kr.ytd.roth ? ` · Roth ${dollars(kr.ytd.roth)}` : ""}`] }] : []),
-    ...(kr.latest && kr.ytd.hsa ? [{ label: "HSA", big: money(kr.latest.hsa), unit: "per paycheck",
-      lines: [`≈ ${dollars(Math.round((kr.latest.hsa * kr.paychecksPerYear) / 12))} a month`, `${dollars(kr.ytd.hsa)} this year`] }] : []),
-    { label: "Tax rate", big: `${taxPct.toFixed(1)}%`, unit: "overall",
-      lines: [`Cash pay ${cashTaxPct.toFixed(1)}% · RSUs ${rsuTaxPct.toFixed(1)}%`] },
+    ...(kr.latest ? [saving("401(k)", kr.latest.k401, kr.latest.k401Pct, kr.ytd.k401, kr.ytd.roth ? ` · Roth ${dollars(kr.ytd.roth)}` : "")] : []),
+    ...(kr.latest && kr.ytd.hsa ? [saving("HSA", kr.latest.hsa, kr.latest.hsaPct, kr.ytd.hsa)] : []),
+    ...(kr.latest && kr.ytd.fsa ? [saving("FSA", kr.latest.fsa, kr.latest.fsaPct, kr.ytd.fsa)] : []),
+    { label: "Taxes", big: dollars(taxPerMonth), unit: "a month", pct: `${taxPct.toFixed(1)}%`, pctUnit: "overall",
+      lines: [`Cash pay ${cashTaxPct.toFixed(1)}% · RSUs ${rsuTaxPct.toFixed(1)}%`, `${dollars(all.g("taxes"))} this year`] },
   ];
   const bonusAfterTax = th.bonuses.reduce((t, b) => t + b.afterTax, 0);
   const rates: KeyRatesData = {
     tiles,
-    takeHome: th.months ? { withBonus: th.withBonus, withoutBonus: th.withoutBonus, range: `${monthName(th.from)}–${monthName(th.to)}`, bonusAfterTax } : undefined,
+    takeHome: th.months ? { withBonus: th.withBonus, withoutBonus: th.withoutBonus, range: `${monthName(th.from)}–${monthName(th.to)}`, bonusAfterTax, ytd: all.net, pctOfPay: all.gross ? Math.round((all.net / all.gross) * 1000) / 10 : null } : undefined,
     changes: kr.changes,
   };
 
