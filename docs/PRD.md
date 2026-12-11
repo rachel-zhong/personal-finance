@@ -514,11 +514,13 @@ gain %          = unrealized gain ÷ Σ cost basis (of those same holdings)
 
 | Part | Size | Content |
 |---|---|---|
-| Monthly amount | Big | "$X a month" |
-| Percent | Big, beside the monthly amount | "N% of salary" (401(k), HSA, FSA) · "N% overall" (Taxes) · "N% of total pay" (Monthly take-home) |
+| Monthly amount | Big, caption "a month" underneath | "$X" |
+| Percent | Same size, right of a thin upright divider, caption underneath | "N%" · captions: "of base salary" (401(k), HSA, FSA, Monthly take-home) · "overall" (Taxes) |
 | Details | Small | Per paycheck (where there is one), then "$Y this year" |
 
-- W-2-only years: monthly = year total ÷ 12; % is of total pay.
+- A thin line separates the two big figures from the small details.
+- Phones: one tile per row, so both big figures fit side by side.
+- W-2-only years: monthly = year total ÷ 12; % is of base salary at the end of that year (of total pay only if no salary is on file).
 
 **401(k) tile**
 
@@ -560,8 +562,15 @@ average          = Σ net pay in those months ÷ number of those months
 ```
 
 - **Without one-time bonus:** for each paycheck with a bonus line, its after-tax part is estimated as `bonus − taxes × (bonus ÷ gross)`, and that's removed before averaging. Payroll withholds bonuses at a flat rate, so this is an estimate.
-- Percent beside it: take-home this year ÷ total pay (cash + RSU).
-- Small lines: "Average of completed months · Jan–Oct" and "$Y this year".
+- Percent beside it: Σ take-home ÷ Σ base pay (Regular + PTO lines), both over the same completed months. RSUs are stock, so they are not in the base. The bonus switch changes this % too.
+- Small lines: "Average of Jan–Oct (full months)" and "$Y this year".
+
+**Allowances note (Base salary card)**
+
+- Base salary is the official figure, so monthly allowances paid on top (for example a work-from-home stipend) are not in it.
+- The card adds a small note: "Not in base salary · +$X a month in allowances · $A taxed · $B tax-free".
+- An allowance = an extra earnings line (taxed) or a reimbursement (tax-free) that appears in each of the last 3 completed months. Amount = the latest completed month. Hovering lists each line.
+- Current year only.
 - The table's "Monthly avg" uses the same completed-months rule, so the two match.
 
 **Base salary steps**

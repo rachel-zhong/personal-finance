@@ -133,13 +133,14 @@ export default async function CompensationPage({ searchParams }: { searchParams:
     </div>
   );
 
-  const rateCard = (
+  const rateCard = (note?: React.ReactNode) => (
     <div className="flex flex-col gap-0.5 rounded-xl border border-primary/25 bg-accent p-4 text-accent-foreground md:p-5">
       <span className="text-[13px] font-semibold">Base salary{isCurrent ? "" : ` · end of ${year}`}</span>
       <span className="sensitive font-heading text-[22px] font-semibold leading-tight md:text-[28px]">{current?.annual != null ? dollars(current.annual) : "—"}</span>
       {current && <span className="text-xs"><span className="sensitive">{money(current.period_rate)}</span> per paycheck</span>}
       {raise && raise.date.startsWith(year) && <span className="text-xs">+{raise.pct.toFixed(1)}% on {shortDate(raise.date)}</span>}
       {raise && !raise.date.startsWith(year) && <span className="text-xs">No raise in {year}</span>}
+      {note}
     </div>
   );
 
@@ -153,12 +154,16 @@ export default async function CompensationPage({ searchParams }: { searchParams:
     const gross = (JSON.parse(w.summary) as { gross: number | null }).gross ?? w.box1;
     const taxes = w.box2 + w.box4 + w.box6;
     const pct = (c: number) => (gross ? (c / gross) * 100 : 0);
+    // 401(k) and HSA as a share of base salary (end of that year); total pay only if no salary is on file.
+    const salaryBase = current?.annual ?? null;
+    const ofBase = (c: number) => `${((c / (salaryBase ?? gross)) * 100).toFixed(1)}%`;
+    const baseUnit = salaryBase ? "of base salary" : "of total pay";
     // Same layout as paystub years: a month big; % and the year total small.
     const tiles: RateTile[] = [
       ...(b12.D || b12.AA ? [{ label: "401(k)", big: dollars(Math.round(((b12.D ?? 0) + (b12.AA ?? 0)) / 12)), unit: "a month",
-        pct: `${pct((b12.D ?? 0) + (b12.AA ?? 0)).toFixed(1)}%`, pctUnit: "of total pay",
+        pct: ofBase((b12.D ?? 0) + (b12.AA ?? 0)), pctUnit: baseUnit,
         lines: [`${dollars((b12.D ?? 0) + (b12.AA ?? 0))} this year${b12.AA ? ` · Roth ${dollars(b12.AA)}` : ""}`] }] : []),
-      ...(b12.W ? [{ label: "HSA", big: dollars(Math.round(b12.W / 12)), unit: "a month", pct: `${pct(b12.W).toFixed(1)}%`, pctUnit: "of total pay",
+      ...(b12.W ? [{ label: "HSA", big: dollars(Math.round(b12.W / 12)), unit: "a month", pct: ofBase(b12.W), pctUnit: baseUnit,
         lines: [`${dollars(b12.W)} this year`] }] : []),
       { label: "Taxes", big: dollars(Math.round(taxes / 12)), unit: "a month", pct: `${pct(taxes).toFixed(1)}%`, pctUnit: "overall",
         lines: [`Federal ${pct(w.box2).toFixed(1)}% · Social Security ${pct(w.box4).toFixed(1)}% · Medicare ${pct(w.box6).toFixed(1)}%`, `${dollars(taxes)} this year`] },
@@ -172,7 +177,7 @@ export default async function CompensationPage({ searchParams }: { searchParams:
         <section aria-label="Summary" className="grid gap-3 md:gap-4 lg:grid-cols-[3fr_minmax(220px,1fr)]">
           <SummaryCard title={`${year} · from your W-2`} cash={gross - rsu} rsu={rsu} total={gross}
             takeHome={<Figure label="Take-home" value="—" tone="muted" note="Needs paystubs" />} />
-          {rateCard}
+          {rateCard()}
         </section>
         <KeyRates d={{ tiles, changes: [] }} />
         <p className="rounded-xl border border-dashed border-input p-4 text-sm text-ink-2">
@@ -204,7 +209,7 @@ export default async function CompensationPage({ searchParams }: { searchParams:
   // Every tile reads the same way: a monthly dollar amount up top, then % · per paycheck, then this year.
   const perMonth = (perPaycheck: number) => Math.round((perPaycheck * kr.paychecksPerYear) / 12);
   const saving = (label: string, perPaycheck: number, pct: number | null | undefined, ytd: number, extra = ""): RateTile =>
-    ({ label, big: dollars(perMonth(perPaycheck)), unit: "a month", pct: pct != null ? `${pct}%` : undefined, pctUnit: "of salary",
+    ({ label, big: dollars(perMonth(perPaycheck)), unit: "a month", pct: pct != null ? `${pct}%` : undefined, pctUnit: "of base salary",
       lines: [`${money(perPaycheck)} per paycheck`, `${dollars(ytd)} this year${extra}`] });
   // Taxes a month: same completed months as Monthly take-home, so the two tiles compare fairly.
   const doneBefore = isCurrent ? thisMonth : `${Number(year) + 1}-01`;
@@ -219,9 +224,39 @@ export default async function CompensationPage({ searchParams }: { searchParams:
       lines: [`Cash pay ${cashTaxPct.toFixed(1)}% · RSUs ${rsuTaxPct.toFixed(1)}%`, `${dollars(all.g("taxes"))} this year`] },
   ];
   const bonusAfterTax = th.bonuses.reduce((t, b) => t + b.afterTax, 0);
+  // Take-home as a share of base salary earned in the same completed months (RSUs are stock, so they're not the base).
+  const baseEarned = doneSts.flatMap((s) => s.lines).filter((l) => l.group === "earnings" && l.category === "base").reduce((t, l) => t + l.current, 0);
+  const ofBasePay = (monthly: number) => (baseEarned && doneMonths ? Math.round((monthly * doneMonths / baseEarned) * 1000) / 10 : null);
+
+  // Allowances paid every month on top of base salary (e.g. a work-from-home stipend): taxed extra earnings and tax-free
+  // reimbursements that showed up in each of the last 3 completed months. Amount = the latest completed month.
+  const doneList = [...new Set(doneSts.map((s) => s.payDate.slice(0, 7)))].sort();
+  const recent = doneList.slice(-3);
+  const extraKind = (l: CompStatement["lines"][number]) =>
+    l.category === "other_earnings" ? "taxed" : l.category === "reimbursement" ? "tax-free" : null;
+  const byLabel = new Map<string, { kind: string; months: Set<string>; last: number }>();
+  for (const s of doneSts) for (const l of s.lines) {
+    const kind = extraKind(l); const m = s.payDate.slice(0, 7);
+    if (!kind || !recent.includes(m)) continue;
+    const e = byLabel.get(l.label) ?? { kind, months: new Set<string>(), last: 0 };
+    e.months.add(m);
+    if (m === recent[recent.length - 1]) e.last += Math.abs(l.current);
+    byLabel.set(l.label, e);
+  }
+  const allowances = recent.length === 3 ? [...byLabel.entries()].filter(([, e]) => e.months.size === 3 && e.last > 0) : [];
+  const allowanceTotal = allowances.reduce((t, [, e]) => t + e.last, 0);
+  const allowanceSplit = (k: string) => allowances.filter(([, e]) => e.kind === k).reduce((t, [, e]) => t + e.last, 0);
+  const allowanceNote = isCurrent && allowanceTotal > 0 ? (
+    <span className="mt-1.5 flex flex-col border-t border-primary/20 pt-1.5 text-xs" title={allowances.map(([l, e]) => `${l}: ${dollars(e.last)} (${e.kind})`).join("\n")}>
+      <span className="font-semibold">Not in base salary</span>
+      <span><span className="sensitive font-semibold">+{dollars(allowanceTotal)}</span> a month in allowances</span>
+      {allowanceSplit("taxed") > 0 && allowanceSplit("tax-free") > 0 &&
+        <span><span className="sensitive">{dollars(allowanceSplit("taxed"))}</span> taxed · <span className="sensitive">{dollars(allowanceSplit("tax-free"))}</span> tax-free</span>}
+    </span>
+  ) : null;
   const rates: KeyRatesData = {
     tiles,
-    takeHome: th.months ? { withBonus: th.withBonus, withoutBonus: th.withoutBonus, range: `${monthName(th.from)}–${monthName(th.to)}`, bonusAfterTax, ytd: all.net, pctOfPay: all.gross ? Math.round((all.net / all.gross) * 1000) / 10 : null } : undefined,
+    takeHome: th.months ? { withBonus: th.withBonus, withoutBonus: th.withoutBonus, range: `${monthName(th.from)}–${monthName(th.to)}`, bonusAfterTax, ytd: all.net, pctWith: ofBasePay(th.withBonus), pctWithout: ofBasePay(th.withoutBonus) } : undefined,
     changes: kr.changes,
   };
 
@@ -280,7 +315,7 @@ export default async function CompensationPage({ searchParams }: { searchParams:
       <section aria-label="Summary" className="grid gap-3 md:gap-4 lg:grid-cols-[3fr_minmax(220px,1fr)]">
         <SummaryCard title={isCurrent ? `${year} so far` : year} cash={all.g("earnings")} rsu={all.g("rsu_income")} total={all.gross}
           takeHome={<Figure label="Take-home" value={dollars(all.net)} tone="income" note="Deposited to your bank" />} />
-        {rateCard}
+        {rateCard(allowanceNote)}
       </section>
 
       <KeyRates d={rates} />

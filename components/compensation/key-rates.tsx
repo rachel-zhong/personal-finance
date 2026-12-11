@@ -7,20 +7,33 @@ import { dollars, shortDate } from "@/lib/format";
 export interface RateTile { label: string; big: string; unit?: string; pct?: string; pctUnit?: string; lines: string[] }
 export interface KeyRatesData {
   tiles: RateTile[];
-  takeHome?: { withBonus: number; withoutBonus: number; range: string; bonusAfterTax: number; ytd: number; pctOfPay: number | null };
+  takeHome?: { withBonus: number; withoutBonus: number; range: string; bonusAfterTax: number; ytd: number; pctWith: number | null; pctWithout: number | null };
   changes: { date: string; text: string }[];
+}
+
+function Figure({ value, caption }: { value: string; caption?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="sensitive whitespace-nowrap font-heading text-[24px] font-semibold leading-none tabular-nums">{value}</span>
+      {caption && <span className="whitespace-nowrap text-[12px] text-muted-foreground">{caption}</span>}
+    </div>
+  );
 }
 
 function Tile({ t, children }: { t: RateTile; children?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-card p-4">
       <span className="text-[13px] text-muted-foreground">{t.label}</span>
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-heading text-[24px] font-semibold leading-none">
-        <span><span className="sensitive">{t.big}</span>{t.unit && <span className="ml-1 text-[13px] font-normal text-muted-foreground">{t.unit}</span>}</span>
-        {t.pct && <span><span className="sensitive">{t.pct}</span>{t.pctUnit && <span className="ml-1 text-[13px] font-normal text-muted-foreground">{t.pctUnit}</span>}</span>}
+      {/* Two figures of equal weight, split by a thin upright divider; each has its caption underneath. */}
+      <div className="flex flex-wrap items-stretch gap-x-3.5 gap-y-2 py-0.5">
+        <Figure value={t.big} caption={t.unit} />
+        {t.pct && <>
+          <span aria-hidden="true" className="w-px self-stretch bg-border" />
+          <Figure value={t.pct} caption={t.pctUnit} />
+        </>}
       </div>
       {children}
-      <div className="flex flex-col gap-0.5 text-xs text-ink-2">{t.lines.map((l, i) => <span key={i}>{l}</span>)}</div>
+      <div className="mt-1 flex flex-col gap-0.5 border-t border-hairline pt-2 text-xs text-ink-2">{t.lines.map((l, i) => <span key={i}>{l}</span>)}</div>
     </div>
   );
 }
@@ -32,12 +45,12 @@ export default function KeyRates({ d }: { d: KeyRatesData }) {
   return (
     <section aria-label="Your rates" className="flex min-w-0 flex-col gap-3">
       <h2 className="text-base font-semibold">Your rates</h2>
-      <div className={cn("grid grid-cols-2 gap-3 md:gap-4", d.tiles.length + (th ? 1 : 0) >= 4 ? "xl:grid-cols-4" : "xl:grid-cols-3")}>
+      <div className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4", d.tiles.length + (th ? 1 : 0) >= 4 ? "xl:grid-cols-4" : "xl:grid-cols-3")}>
         {d.tiles.map((t) => <Tile key={t.label} t={t} />)}
         {th && (
           <Tile t={{ label: "Monthly take-home", big: dollars(noBonus ? th.withoutBonus : th.withBonus), unit: "a month",
-            pct: th.pctOfPay != null ? `${th.pctOfPay}%` : undefined, pctUnit: "of total pay",
-            lines: [`Average of completed months · ${th.range}`, `${dollars(th.ytd)} this year`] }}>
+            pct: (noBonus ? th.pctWithout : th.pctWith) != null ? `${noBonus ? th.pctWithout : th.pctWith}%` : undefined, pctUnit: "of base salary",
+            lines: [`Average of ${th.range} (full months)`, `${dollars(th.ytd)} this year`] }}>
             {th.bonusAfterTax > 0 && (
               <label className="flex w-fit cursor-pointer items-center gap-2 py-1 text-xs font-semibold text-ink-2">
                 <button type="button" role="switch" aria-checked={noBonus} onClick={() => setNoBonus(!noBonus)}
