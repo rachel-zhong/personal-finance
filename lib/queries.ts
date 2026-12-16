@@ -290,6 +290,8 @@ export interface MatchRow {
   other_amount: number;
   other_desc: string;
   other_account: string;
+  /** Seen from a refund: the other refunds also matched to that purchase (so you can see everything that came back). */
+  siblings?: { id: string; date: string; desc: string; amount_applied: number }[];
 }
 
 /** All refund links touching the given transactions, from each side's point of view. */
@@ -313,6 +315,17 @@ export async function matchesFor(db: Db, ids: string[]) {
         WHERE m.refund_id IN (${ph})`,
       [...part, ...part],
     );
+    // From a refund's side, also load the other refunds on the same purchase.
+    const fromRefund = rows.filter((r) => r.anchor === r.refund_id);
+    const pids = [...new Set(fromRefund.map((r) => r.purchase_id))];
+    const sib = pids.length ? await db.all<{ purchase_id: string; refund_id: string; date: string; desc: string; amount_applied: number }>(
+      `SELECT m.purchase_id, m.refund_id, r.date, COALESCE(r.merchant, r.description) AS desc, m.amount_applied
+         FROM refund_matches m JOIN transactions r ON r.id = m.refund_id
+        WHERE m.purchase_id IN (${pids.map(() => "?").join(",")}) ORDER BY r.date`, pids) : [];
+    for (const r of fromRefund) {
+      r.siblings = sib.filter((x) => x.purchase_id === r.purchase_id && x.refund_id !== r.refund_id)
+        .map((x) => ({ id: x.refund_id, date: x.date, desc: x.desc, amount_applied: x.amount_applied }));
+    }
     for (const r of rows) {
       const list = out.get(r.anchor) ?? [];
       list.push(r);

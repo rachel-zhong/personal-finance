@@ -238,47 +238,92 @@ function Originals({ t, links, refundLeft }: { t: TxnRow; links: MatchRow[]; ref
 
   return (
     <div className="mb-3.5 ml-4 mr-4 rounded-lg border border-border bg-field px-3.5 py-1.5 md:ml-[122px] md:mr-5">
-      {/* One plain sentence with the math, then the other side of each match. Amounts: what was applied (bold),
-          and the other transaction's full total underneath when only part of it was used. */}
-      <div className="py-1.5 text-[13px]">
-        {isPurchase ? (
-          <><span className="font-semibold">{money(-t.amount)}</span> purchase
-            {t.refunded > 0 && <> · <span className="text-income-ink">{money(t.refunded)} refunded</span> · you paid <span className="font-semibold">{money(-t.amount - t.refunded)}</span></>}</>
-        ) : (
-          <><span className="font-semibold">+{money(t.amount)}</span> refund
-            {t.applied > 0 && <> · {t.applied >= t.amount ? "all matched" : <>{money(t.applied)} matched · <span className="font-semibold">{money(refundLeft)}</span> not matched yet</>}</>}
-            {t.applied === 0 && <> · not matched yet</>}</>
-        )}
-      </div>
-      {links.length > 0 && (
-        <div className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          {isPurchase ? (links.length === 1 ? "Refund" : "Refunds") : (links.length === 1 ? "Matched purchase" : "Matched purchases")}
-        </div>
-      )}
-      {links.map((m) => {
-        const otherTotal = Math.abs(m.other_amount);
+      {/* Side by side: the refund (bold, negative) · the purchase's original total · what's left after all its refunds.
+          Then any other refunds on the same purchase, so everything that came back is in one place. */}
+      {isPurchase ? (
+        <>
+          <Figures items={[
+            { label: "Purchase total", value: money(-t.amount), sub: dayShort(t.date) },
+            { label: t.refunded > 0 ? "Refunded" : "Refunds", value: t.refunded > 0 ? `−${money(t.refunded)}` : "None yet", bold: true },
+            { label: "You paid", value: money(-t.amount - t.refunded) },
+          ]} />
+          {links.map((m) => (
+            <MatchLine key={m.id} date={m.other_date} desc={m.other_desc} amount={`−${money(m.amount_applied)}`}
+              how={m} onUnmatch={() => unmatch(m.id)} />
+          ))}
+        </>
+      ) : links.length === 0 ? (
+        <Figures items={[
+          { label: "Refund", value: `−${money(t.amount)}`, sub: dayShort(t.date), bold: true },
+          { label: "Purchase", value: "Not matched yet" },
+        ]} />
+      ) : links.map((m) => {
+        const purchaseTotal = Math.abs(m.other_amount);
+        const others = m.siblings ?? [];
+        const left = purchaseTotal - m.amount_applied - others.reduce((a, o) => a + o.amount_applied, 0);
         return (
-          <Line key={m.id} date={m.other_date} desc={m.other_desc}
-            note={m.matched_by === "auto" ? `Auto-matched · ${Math.round((m.confidence ?? 0) * 100)}%` : "Matched by you"}
-            amount={<>
-              <span className="font-semibold">{isPurchase ? "+" : ""}{money(m.amount_applied)}</span>
-              {m.amount_applied !== otherTotal && (
-                <span className="block text-[11px] font-normal text-muted-foreground">of {money(otherTotal)} {isPurchase ? "refund" : "purchase"}</span>
-              )}
-            </>}
-            action={<button type="button" className="text-[13px] text-primary hover:underline" onClick={() => unmatch(m.id)}>Unmatch</button>} />
+          <div key={m.id} className="border-t border-hairline first:border-t-0">
+            <Figures items={[
+              { label: "This refund", value: `−${money(m.amount_applied)}`, bold: true,
+                sub: m.amount_applied < t.amount ? `of ${money(t.amount)} · ${dayShort(t.date)}` : dayShort(t.date) },
+              { label: "Original purchase", value: money(purchaseTotal), sub: `${dayShort(m.other_date)} · ${m.other_desc}` },
+              { label: "Left after refunds", value: money(Math.max(0, left)) },
+            ]} />
+            {others.length > 0 && (
+              <div className="pb-1">
+                <div className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Other refunds on this purchase</div>
+                {others.map((o) => (
+                  <div key={o.id} className="flex items-baseline justify-between gap-2 py-1 text-[13px]">
+                    <span className="text-muted-foreground">{dayShort(o.date)} · {o.desc}</span>
+                    <span className="tabular-nums">−{money(o.amount_applied)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center gap-3 pb-1.5 text-xs text-muted-foreground">
+              <span>{m.matched_by === "auto" ? `Matched automatically · ${Math.round((m.confidence ?? 0) * 100)}% sure` : "Matched by you"}</span>
+              <button type="button" className="text-primary hover:underline" onClick={() => unmatch(m.id)}>Unmatch</button>
+            </div>
+          </div>
         );
       })}
       {err && <p className="py-1 text-sm text-destructive">{err}</p>}
-      <div className="flex gap-4 border-t border-hairline pb-1.5 pt-2.5 text-[13px]">
+      {(isPurchase || refundLeft > 0) && <div className="flex gap-4 border-t border-hairline pb-1.5 pt-2.5 text-[13px]">
         {isPurchase && <button type="button" className="text-primary hover:underline" onClick={() => setLinking(!linking)}>Link another refund</button>}
         {!isPurchase && refundLeft > 0 && (
           <button type="button" className="text-primary hover:underline" onClick={() => setLinking(!linking)}>
             Match {money(refundLeft)} to a purchase
           </button>
         )}
-      </div>
+      </div>}
       {linking && <Picker t={t} left={isPurchase ? -t.amount - t.refunded : refundLeft} />}
+    </div>
+  );
+}
+
+/** Two or three numbers side by side: small label on top, the number, an optional note under it. */
+function Figures({ items }: { items: { label: string; value: string; sub?: string; bold?: boolean }[] }) {
+  return (
+    <div className={cn("grid gap-3 py-2.5", items.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+      {items.map((it, i) => (
+        <div key={it.label} className={cn("flex min-w-0 flex-col gap-0.5", i > 0 && "border-l border-input pl-3")}>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{it.label}</span>
+          <span className={cn("text-[17px] tabular-nums", it.bold ? "font-semibold text-foreground" : "text-ink-2")}>{it.value}</span>
+          {it.sub && <span className="truncate text-[11px] text-muted-foreground">{it.sub}</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** One refund under a purchase: date · name, amount, how it was matched, Unmatch. */
+function MatchLine({ date, desc, amount, how, onUnmatch }: { date: string; desc: string; amount: string; how: MatchRow; onUnmatch: () => void }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-hairline py-2 text-[13px]">
+      <span className="min-w-0 flex-1">{dayShort(date)} · {desc}</span>
+      <span className="text-xs text-muted-foreground">{how.matched_by === "auto" ? `Auto · ${Math.round((how.confidence ?? 0) * 100)}% sure` : "Matched by you"}</span>
+      <span className="w-20 text-right font-semibold tabular-nums">{amount}</span>
+      <button type="button" className="text-xs text-primary hover:underline" onClick={onUnmatch}>Unmatch</button>
     </div>
   );
 }
