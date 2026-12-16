@@ -224,6 +224,13 @@ export default async function CompensationPage({ searchParams }: { searchParams:
       lines: [`Cash pay ${cashTaxPct.toFixed(1)}% · RSUs ${rsuTaxPct.toFixed(1)}%`, `${dollars(all.g("taxes"))} this year`] },
   ];
   const bonusAfterTax = th.bonuses.reduce((t, b) => t + b.afterTax, 0);
+  // Two more views of take-home, over the same completed months:
+  // · 401(k): what you put in from your paychecks (pre-tax, Roth and after-tax). The employer match isn't on paystubs.
+  // · RSUs: value of the shares you kept after the tax withheld at vest, minus 10% for selling fees and price risk.
+  const doneLines = doneSts.flatMap((s) => s.lines);
+  const RSU_HAIRCUT = 0.9;
+  const k401PerMonth = doneMonths ? Math.round(doneLines.filter((l) => ["k401", "roth_k401", "aftertax_k401"].includes(l.category)).reduce((t, l) => t + l.current, 0) / doneMonths) : 0;
+  const rsuPerMonth = doneMonths ? Math.round((doneLines.filter((l) => l.group === "rsu_kept").reduce((t, l) => t + l.current, 0) * RSU_HAIRCUT) / doneMonths) : 0;
   // Take-home as a share of base salary earned in the same completed months (RSUs are stock, so they're not the base).
   const baseEarned = doneSts.flatMap((s) => s.lines).filter((l) => l.group === "earnings" && l.category === "base").reduce((t, l) => t + l.current, 0);
   const ofBasePay = (monthly: number) => (baseEarned && doneMonths ? Math.round((monthly * doneMonths / baseEarned) * 1000) / 10 : null);
@@ -256,7 +263,7 @@ export default async function CompensationPage({ searchParams }: { searchParams:
   ) : null;
   const rates: KeyRatesData = {
     tiles,
-    takeHome: th.months ? { withBonus: th.withBonus, withoutBonus: th.withoutBonus, range: `${monthName(th.from)}–${monthName(th.to)}`, bonusAfterTax, ytd: all.net, pctWith: ofBasePay(th.withBonus), pctWithout: ofBasePay(th.withoutBonus) } : undefined,
+    takeHome: th.months ? { withBonus: th.withBonus, withoutBonus: th.withoutBonus, range: `${monthName(th.from)}–${monthName(th.to)}`, bonusAfterTax, ytd: all.net, pctWith: ofBasePay(th.withBonus), pctWithout: ofBasePay(th.withoutBonus), k401PerMonth, rsuPerMonth } : undefined,
     changes: kr.changes,
   };
 

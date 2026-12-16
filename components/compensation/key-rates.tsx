@@ -7,7 +7,9 @@ import { dollars, shortDate } from "@/lib/format";
 export interface RateTile { label: string; big: string; unit?: string; pct?: string; pctUnit?: string; lines: string[] }
 export interface KeyRatesData {
   tiles: RateTile[];
-  takeHome?: { withBonus: number; withoutBonus: number; range: string; bonusAfterTax: number; ytd: number; pctWith: number | null; pctWithout: number | null };
+  takeHome?: { withBonus: number; withoutBonus: number; range: string; bonusAfterTax: number; ytd: number; pctWith: number | null; pctWithout: number | null;
+    /** Averages over the same completed months: 401(k) you put in, and RSU shares kept after tax × 0.9. */
+    k401PerMonth: number; rsuPerMonth: number };
   changes: { date: string; text: string }[];
 }
 
@@ -16,6 +18,19 @@ function Figure({ value, caption }: { value: string; caption?: string }) {
     <div className="flex min-w-0 flex-col gap-1">
       <span className="sensitive whitespace-nowrap font-heading text-[24px] font-semibold leading-none tabular-nums">{value}</span>
       {caption && <span className="whitespace-nowrap text-[12px] text-muted-foreground">{caption}</span>}
+    </div>
+  );
+}
+
+/** One extra line under take-home: label left, a month amount right, a short meaning underneath. */
+function Row({ label, value, note }: { label: string; value: string; note: React.ReactNode }) {
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-semibold text-ink-2">{label}</span>
+        <span className="text-[15px] font-semibold tabular-nums"><span className="sensitive">{value}</span><span className="ml-1 text-[11px] font-normal text-muted-foreground">/mo</span></span>
+      </div>
+      <span className="text-[11px] text-muted-foreground">{note}</span>
     </div>
   );
 }
@@ -59,6 +74,17 @@ export default function KeyRates({ d }: { d: KeyRatesData }) {
                 </button>
                 Without one-time bonus
               </label>
+            )}
+            {(th.k401PerMonth > 0 || th.rsuPerMonth > 0) && (
+              <div className="mt-1 flex flex-col gap-1.5 border-t border-hairline pt-2 text-xs">
+                {th.k401PerMonth > 0 && (
+                  <Row label="With 401(k)" value={dollars((noBonus ? th.withoutBonus : th.withBonus) + th.k401PerMonth)}
+                    note={<>+<span className="sensitive">{dollars(th.k401PerMonth)}</span> you put in</>} />
+                )}
+                {th.rsuPerMonth > 0 && (
+                  <Row label="RSUs kept" value={dollars(th.rsuPerMonth)} note="Stock after tax, less a 10% buffer" />
+                )}
+              </div>
             )}
           </Tile>
         )}

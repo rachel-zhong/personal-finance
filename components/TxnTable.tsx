@@ -368,6 +368,7 @@ function Picker({ t, left, payback = false }: { t: TxnRow; left: number; payback
       )}
       {cands?.map((c) => {
         const room = isPurchase ? (c.left ?? 0) : (c.remaining ?? 0);
+        const full = isPurchase ? (c.amount ?? room) : (c.gross ?? room);
         const fits = Math.min(left, room);
         return (
           <div key={c.id} className="flex flex-wrap items-center gap-2 border-t border-hairline py-2 text-[13px]">
@@ -376,7 +377,11 @@ function Picker({ t, left, payback = false }: { t: TxnRow; left: number; payback
               {c.same_merchant ? <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">same merchant</span> : null}
               <span className="ml-2 text-muted-foreground">{c.account_name}</span>
             </span>
-            <span className="text-muted-foreground">{money(room)} {isPurchase ? "left on refund" : "left on purchase"}</span>
+            {/* Original total first (matches the order confirmation), and what's still open under it when some is already matched */}
+            <span className="flex min-w-[112px] flex-col items-end leading-tight tabular-nums">
+              <span className="font-semibold">{money(full)}</span>
+              {room < full && <span className="text-[11px] text-muted-foreground">{money(room)} left to match</span>}
+            </span>
             <Input className="h-8 w-24 bg-card" inputMode="decimal" placeholder={(fits / 100).toFixed(2)}
               value={amounts[c.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [c.id]: e.target.value })} />
             <Button size="sm" disabled={fits <= 0} onClick={() => match(c)}>Match</Button>

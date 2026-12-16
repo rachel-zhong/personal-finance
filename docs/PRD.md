@@ -191,6 +191,7 @@ Plus one row per unmatched refund: `net = −(refund − amount already applied)
 
 - Sorted closest to the transaction's date first (same merchant first when both show).
 - Hides purchases already fully refunded. Payment-app payments (e.g. Venmo for a dinner) are listed, since a friend may pay you back for them.
+- Each row shows the **original total** (what the order confirmation says). When part of it is already matched, a small line underneath shows "$X left to match".
 - Up to 100 results. Each row has an amount box (defaults to what fits) and a Match button.
 - Matches can be undone.
 
@@ -564,6 +565,15 @@ average          = Σ net pay in those months ÷ number of those months
 - **Without one-time bonus:** for each paycheck with a bonus line, its after-tax part is estimated as `bonus − taxes × (bonus ÷ gross)`, and that's removed before averaging. Payroll withholds bonuses at a flat rate, so this is an estimate.
 - Percent beside it: Σ take-home ÷ Σ base pay (Regular + PTO lines), both over the same completed months. RSUs are stock, so they are not in the base. The bonus switch changes this % too.
 - Small lines: "Average of Jan–Oct (full months)" and "$Y this year".
+- Two more lines under it, same completed months, each "$X /mo" with a one-line meaning:
+
+| Line | Formula | Meaning line |
+|---|---|---|
+| With 401(k) | monthly take-home + Σ your 401(k) contributions (pre-tax, Roth, after-tax) ÷ months | "+$Y you put in" |
+| RSUs kept | Σ value of shares kept after tax withheld at vest × 0.9 ÷ months | "Stock after tax, less a 10% buffer" (selling fees and price risk) |
+
+- Employer 401(k) match isn't on paystubs, so it isn't included.
+- RSUs stay separate from take-home: they're stock, not cash. The "Without one-time bonus" switch changes "With 401(k)" too.
 
 **Allowances note (Base salary card)**
 
