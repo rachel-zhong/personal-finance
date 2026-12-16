@@ -9,7 +9,9 @@ export interface KeyRatesData {
   tiles: RateTile[];
   takeHome?: { withBonus: number; withoutBonus: number; range: string; bonusAfterTax: number; ytd: number; pctWith: number | null; pctWithout: number | null;
     /** Averages over the same completed months: 401(k) you put in, and RSU shares kept after tax × 0.9. */
-    k401PerMonth: number; rsuPerMonth: number };
+    k401PerMonth: number; rsuPerMonth: number;
+    /** 401(k) as spendable money: pre-tax part less your cash-pay tax rate (k401TaxPct), Roth in full. */
+    k401AfterTaxPerMonth: number; k401TaxPct: number | null };
   changes: { date: string; text: string }[];
 }
 
@@ -78,8 +80,8 @@ export default function KeyRates({ d }: { d: KeyRatesData }) {
             {(th.k401PerMonth > 0 || th.rsuPerMonth > 0) && (
               <div className="mt-1 flex flex-col gap-1.5 border-t border-hairline pt-2 text-xs">
                 {th.k401PerMonth > 0 && (
-                  <Row label="With 401(k)" value={dollars((noBonus ? th.withoutBonus : th.withBonus) + th.k401PerMonth)}
-                    note={<>+<span className="sensitive">{dollars(th.k401PerMonth)}</span> you put in</>} />
+                  <Row label="With 401(k)" value={dollars((noBonus ? th.withoutBonus : th.withBonus) + th.k401AfterTaxPerMonth)}
+                    note={<>+<span className="sensitive">{dollars(th.k401AfterTaxPerMonth)}</span> of the <span className="sensitive">{dollars(th.k401PerMonth)}</span> you put in{th.k401TaxPct != null && <>, after {th.k401TaxPct}% tax</>}</>} />
                 )}
                 {th.rsuPerMonth > 0 && (
                   <Row label="RSUs kept" value={dollars(th.rsuPerMonth)} note="Stock after tax, less a 10% buffer" />

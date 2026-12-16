@@ -350,7 +350,7 @@ The bank subtotal adds up the main numbers, so it always matches the rows.
 | TX-2 | **Totals bar** | Sum of what's shown: In, Out and Net. |
 | TX-3 | **Net vs Raw** | Net: amounts after refunds applied. Raw: the bank's amounts as sent. |
 | TX-4 | **Row menu (⋯)** | Change category (this one or all from merchant) · Exclude from totals · Keep in net worth · Match refund · Not income: money back / my own money · Count again. |
-| TX-5 | **Expandable rows** | Refunds show what they matched; purchases show refunds applied; paybacks show the match action (3.4). |
+| TX-5 | **Expandable rows ("Show match details")** | One summary line with the math, then the other side of each match. Refund: "+$X refund · all matched" (or "$A matched · $B not matched yet"), then "Matched purchase(s)". Purchase: "$X purchase · $R refunded · you paid $P", then "Refund(s)". Each row: date, name, how it was matched, Unmatch; amount = what was applied (bold), with "of $T purchase/refund" underneath when only part of the other transaction was used. Paybacks show the match action (3.4). |
 | TX-6 | **Empty accounts explained** | Investment and manual accounts have no transactions from Plaid. Picking one says why and links to the matching bank transfers. |
 
 - **In / Out** leave out card payments (shown under All).
@@ -569,10 +569,11 @@ average          = Σ net pay in those months ÷ number of those months
 
 | Line | Formula | Meaning line |
 |---|---|---|
-| With 401(k) | monthly take-home + Σ your 401(k) contributions (pre-tax, Roth, after-tax) ÷ months | "+$Y you put in" |
+| With 401(k) | monthly take-home + (Σ pre-tax 401(k) × (1 − cash-pay tax rate) + Σ Roth and after-tax 401(k)) ÷ months | "+$A of the $Y you put in, after N% tax" |
 | RSUs kept | Σ value of shares kept after tax withheld at vest × 0.9 ÷ months | "Stock after tax, less a 10% buffer" (selling fees and price risk) |
 
 - Employer 401(k) match isn't on paystubs, so it isn't included.
+- Why the tax: traditional (pre-tax) 401(k) is taxed when you take it out, so it's shown at today's cash-pay tax rate (the Taxes tile's "Cash pay" %). Roth was already taxed, so it counts in full. Early-withdrawal penalties aren't included.
 - RSUs stay separate from take-home: they're stock, not cash. The "Without one-time bonus" switch changes "With 401(k)" too.
 
 **Allowances note (Base salary card)**

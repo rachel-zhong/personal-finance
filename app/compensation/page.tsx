@@ -229,7 +229,12 @@ export default async function CompensationPage({ searchParams }: { searchParams:
   // · RSUs: value of the shares you kept after the tax withheld at vest, minus 10% for selling fees and price risk.
   const doneLines = doneSts.flatMap((s) => s.lines);
   const RSU_HAIRCUT = 0.9;
-  const k401PerMonth = doneMonths ? Math.round(doneLines.filter((l) => ["k401", "roth_k401", "aftertax_k401"].includes(l.category)).reduce((t, l) => t + l.current, 0) / doneMonths) : 0;
+  // Pre-tax (traditional) 401(k) is taxed when you take it out, so it counts after your current cash-pay tax rate.
+  // Roth and after-tax money was already taxed, so it counts in full.
+  const sumCat = (cats: string[]) => doneLines.filter((l) => cats.includes(l.category)).reduce((t, l) => t + l.current, 0);
+  const preTax401 = sumCat(["k401"]), taxed401 = sumCat(["roth_k401", "aftertax_k401"]);
+  const k401PerMonth = doneMonths ? Math.round((preTax401 + taxed401) / doneMonths) : 0;
+  const k401AfterTaxPerMonth = doneMonths ? Math.round((preTax401 * (1 - cashTaxPct / 100) + taxed401) / doneMonths) : 0;
   const rsuPerMonth = doneMonths ? Math.round((doneLines.filter((l) => l.group === "rsu_kept").reduce((t, l) => t + l.current, 0) * RSU_HAIRCUT) / doneMonths) : 0;
   // Take-home as a share of base salary earned in the same completed months (RSUs are stock, so they're not the base).
   const baseEarned = doneSts.flatMap((s) => s.lines).filter((l) => l.group === "earnings" && l.category === "base").reduce((t, l) => t + l.current, 0);
@@ -263,7 +268,7 @@ export default async function CompensationPage({ searchParams }: { searchParams:
   ) : null;
   const rates: KeyRatesData = {
     tiles,
-    takeHome: th.months ? { withBonus: th.withBonus, withoutBonus: th.withoutBonus, range: `${monthName(th.from)}–${monthName(th.to)}`, bonusAfterTax, ytd: all.net, pctWith: ofBasePay(th.withBonus), pctWithout: ofBasePay(th.withoutBonus), k401PerMonth, rsuPerMonth } : undefined,
+    takeHome: th.months ? { withBonus: th.withBonus, withoutBonus: th.withoutBonus, range: `${monthName(th.from)}–${monthName(th.to)}`, bonusAfterTax, ytd: all.net, pctWith: ofBasePay(th.withBonus), pctWithout: ofBasePay(th.withoutBonus), k401PerMonth, k401AfterTaxPerMonth, k401TaxPct: preTax401 > 0 ? Math.round(cashTaxPct * 10) / 10 : null, rsuPerMonth } : undefined,
     changes: kr.changes,
   };
 

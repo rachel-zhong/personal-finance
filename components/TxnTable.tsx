@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,7 +135,7 @@ export default function TxnTable({ rows, matches, view, balances = {}, owedAccou
                 <span className="hidden text-muted-foreground md:block">{dayShort(t.date)}</span>
                 <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                   {expandable && (
-                    <button type="button" onClick={() => toggle(t.id)} aria-expanded={isOpen} aria-label="Show original transactions"
+                    <button type="button" onClick={() => toggle(t.id)} aria-expanded={isOpen} aria-label="Show match details"
                       className="flex size-7 items-center justify-center rounded-md border border-input bg-card p-0 hover:bg-hairline">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-2)" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
                         style={{ transform: isOpen ? "rotate(90deg)" : "none" }}><path d="M9 6l6 6-6 6" /></svg>
@@ -237,21 +237,38 @@ function Originals({ t, links, refundLeft }: { t: TxnRow; links: MatchRow[]; ref
   }
 
   return (
-    <div className="mb-3.5 ml-[122px] mr-5 rounded-lg border border-border bg-field px-3.5 py-1.5">
-      <div className="py-1.5 text-xs font-semibold text-muted-foreground">Original transactions</div>
-      <Line date={t.date} desc={`${t.merchant || t.description} ${isPurchase ? "purchase" : "refund"}`}
-        note={isPurchase ? "Purchase" : "Refund"} amount={isPurchase ? money(-t.amount) : `+${money(t.amount)}`} />
-      {links.map((m) => (
-        <Fragment key={m.id}>
-          <Line date={m.other_date}
-            desc={`${m.other_desc} ${isPurchase ? "refund" : "purchase"}${m.amount_applied !== Math.abs(m.other_amount) ? ` · ${money(m.amount_applied)} applied` : ""}`}
-            note={m.matched_by === "auto" ? `Matched automatically · ${Math.round((m.confidence ?? 0) * 100)}%` : "Matched by you"}
-            amount={isPurchase ? `+${money(m.other_amount)}` : money(-m.other_amount)}
-            action={<button type="button" className="text-[13px] text-primary hover:underline" onClick={() => unmatch(m.id)}>
-              {isPurchase ? "Unmatch refund" : "Unmatch"}
-            </button>} />
-        </Fragment>
-      ))}
+    <div className="mb-3.5 ml-4 mr-4 rounded-lg border border-border bg-field px-3.5 py-1.5 md:ml-[122px] md:mr-5">
+      {/* One plain sentence with the math, then the other side of each match. Amounts: what was applied (bold),
+          and the other transaction's full total underneath when only part of it was used. */}
+      <div className="py-1.5 text-[13px]">
+        {isPurchase ? (
+          <><span className="font-semibold">{money(-t.amount)}</span> purchase
+            {t.refunded > 0 && <> · <span className="text-income-ink">{money(t.refunded)} refunded</span> · you paid <span className="font-semibold">{money(-t.amount - t.refunded)}</span></>}</>
+        ) : (
+          <><span className="font-semibold">+{money(t.amount)}</span> refund
+            {t.applied > 0 && <> · {t.applied >= t.amount ? "all matched" : <>{money(t.applied)} matched · <span className="font-semibold">{money(refundLeft)}</span> not matched yet</>}</>}
+            {t.applied === 0 && <> · not matched yet</>}</>
+        )}
+      </div>
+      {links.length > 0 && (
+        <div className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {isPurchase ? (links.length === 1 ? "Refund" : "Refunds") : (links.length === 1 ? "Matched purchase" : "Matched purchases")}
+        </div>
+      )}
+      {links.map((m) => {
+        const otherTotal = Math.abs(m.other_amount);
+        return (
+          <Line key={m.id} date={m.other_date} desc={m.other_desc}
+            note={m.matched_by === "auto" ? `Auto-matched · ${Math.round((m.confidence ?? 0) * 100)}%` : "Matched by you"}
+            amount={<>
+              <span className="font-semibold">{isPurchase ? "+" : ""}{money(m.amount_applied)}</span>
+              {m.amount_applied !== otherTotal && (
+                <span className="block text-[11px] font-normal text-muted-foreground">of {money(otherTotal)} {isPurchase ? "refund" : "purchase"}</span>
+              )}
+            </>}
+            action={<button type="button" className="text-[13px] text-primary hover:underline" onClick={() => unmatch(m.id)}>Unmatch</button>} />
+        );
+      })}
       {err && <p className="py-1 text-sm text-destructive">{err}</p>}
       <div className="flex gap-4 border-t border-hairline pb-1.5 pt-2.5 text-[13px]">
         {isPurchase && <button type="button" className="text-primary hover:underline" onClick={() => setLinking(!linking)}>Link another refund</button>}
@@ -266,13 +283,13 @@ function Originals({ t, links, refundLeft }: { t: TxnRow; links: MatchRow[]; ref
   );
 }
 
-function Line({ date, desc, note, amount, action }: { date: string; desc: string; note: string; amount: string; action?: React.ReactNode }) {
+function Line({ date, desc, note, amount, action }: { date: string; desc: string; note: string; amount: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline py-2 text-[13px]">
       <span className="flex-[0_0_70px] text-muted-foreground">{dayShort(date)}</span>
       <span className="min-w-0 flex-[1_1_200px]">{desc}</span>
       <span className="flex-none text-muted-foreground">{note}</span>
-      <span className="flex-[0_0_90px] text-right font-semibold">{amount}</span>
+      <span className="flex-[0_0_140px] text-right font-semibold leading-tight tabular-nums">{amount}</span>
       {action && <span className="flex-none">{action}</span>}
     </div>
   );
